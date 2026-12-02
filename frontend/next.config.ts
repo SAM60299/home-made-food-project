@@ -1,8 +1,12 @@
 import type { NextConfig } from "next";
 
-const apiOrigin = (
+const rawApiOrigin = (
   process.env.BACKEND_API_URL?.trim() || "http://127.0.0.1:8000"
 ).replace(/\/+$/, "");
+
+const apiOrigin = /^https?:\/\//i.test(rawApiOrigin)
+  ? rawApiOrigin
+  : `https://${rawApiOrigin}`;
 
 const nextConfig: NextConfig = {
   /* config options here */
