@@ -1,0 +1,44 @@
+# Dependencies and environments
+node_modules/
+venv/
+.venv/
+env/
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Next.js / frontend builds
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Databases and local state
+*.sqlite3
+*.sqlite3-journal
+*.db
+*.log
+
+# Uploaded medical documents and generated files
+Backend/media/
+Backend/staticfiles/
+tmp/
+temp/
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
