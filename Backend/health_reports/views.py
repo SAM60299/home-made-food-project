@@ -6,14 +6,52 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from .models import MedicalReport, MedicalReportAIConsent
+from .models import CustomerHealthProfile, MedicalReport, MedicalReportAIConsent
 from .serializers import (
     AIConsentSerializer,
+    CustomerHealthProfileSerializer,
     MedicalReportSerializer,
     MedicalReportWriteSerializer,
 )
 from .services import generate_simulated_insight
+
+
+class CustomerHealthProfileView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def _get_or_create_profile(self, user):
+        profile, _ = CustomerHealthProfile.objects.get_or_create(customer=user)
+        return profile
+
+    def get(self, request):
+        profile = self._get_or_create_profile(request.user)
+        return Response(CustomerHealthProfileSerializer(profile).data, status=status.HTTP_200_OK)
+
+    def patch(self, request):
+        return self._update(request, partial=True)
+
+    def put(self, request):
+        return self._update(request, partial=False)
+
+    def _update(self, request, partial):
+        profile = self._get_or_create_profile(request.user)
+        was_allowed = profile.allow_medical_personalization
+        serializer = CustomerHealthProfileSerializer(profile, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+
+        now = timezone.now()
+        next_allowed = serializer.validated_data.get("allow_medical_personalization", was_allowed)
+        extra_fields = {}
+        if next_allowed and not was_allowed:
+            extra_fields["personalization_consented_at"] = now
+            extra_fields["personalization_revoked_at"] = None
+        elif not next_allowed and was_allowed:
+            extra_fields["personalization_revoked_at"] = now
+
+        updated = serializer.save(**extra_fields)
+        return Response(CustomerHealthProfileSerializer(updated).data, status=status.HTTP_200_OK)
 
 
 class MedicalReportViewSet(viewsets.ModelViewSet):
@@ -60,6 +98,7 @@ class MedicalReportViewSet(viewsets.ModelViewSet):
             content_type=report.content_type,
         )
         response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
         return response
 
     @action(detail=True, methods=["post"], url_path="consent-ai")

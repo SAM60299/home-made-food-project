@@ -52,16 +52,17 @@ function getFileExtension(filename: string): string {
 
 function validateFile(file: File): string | null {
   const extension = getFileExtension(file.name);
-  const expectedType =
+  const allowedTypes =
     extension === "pdf"
-      ? "application/pdf"
+      ? ["application/pdf"]
       : extension === "jpg" || extension === "jpeg"
-        ? "image/jpeg"
+        ? ["image/jpeg", "image/jpg"]
         : extension === "png"
-          ? "image/png"
+          ? ["image/png"]
           : null;
 
-  if (!expectedType || (file.type && file.type !== expectedType)) {
+  const declaredType = (file.type || "").split(";")[0].trim().toLowerCase();
+  if (!allowedTypes || (declaredType && !allowedTypes.includes(declaredType))) {
     return "Choose a PDF, JPG, or PNG file.";
   }
   if (file.size > MAX_REPORT_FILE_BYTES) {
@@ -307,9 +308,9 @@ export function UploadForm() {
               className="button button-secondary"
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              disabled={pending || Boolean(file)}
+              disabled={pending}
             >
-              {file ? "File selected" : "Choose file"}
+              {file ? "Replace file" : "Choose file"}
             </button>
             <p className="field-hint" id="file-hint">PDF, JPG, or PNG · Maximum 10 MB</p>
           </div>

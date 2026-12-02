@@ -14,9 +14,38 @@ from .files import (
 )
 from .models import (
     REPORT_TYPE_CHOICES,
+    ActivityLevel,
+    CustomerHealthProfile,
+    DietPreference,
     MedicalReport,
     MedicalReportAIInsight,
 )
+
+
+def _clean_string_list(items, field_label, max_items=30, max_item_length=80):
+    if not isinstance(items, list):
+        raise serializers.ValidationError(f"{field_label} must be a list of text values.")
+    cleaned = []
+    seen = set()
+    for raw in items:
+        if not isinstance(raw, str):
+            raise serializers.ValidationError(f"Each item in {field_label.lower()} must be text.")
+        value = raw.strip()
+        if not value:
+            continue
+        if len(value) > max_item_length:
+            raise serializers.ValidationError(
+                f"Each item in {field_label.lower()} must be {max_item_length} characters or fewer."
+            )
+        key = value.lower()
+        if key not in seen:
+            seen.add(key)
+            cleaned.append(value)
+    if len(cleaned) > max_items:
+        raise serializers.ValidationError(
+            f"{field_label} may contain at most {max_items} items."
+        )
+    return cleaned
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -24,6 +53,33 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ["id", "username", "email", "first_name", "last_name"]
         read_only_fields = fields
+
+
+class UserProfileUpdateSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField(required=False)
+    first_name = serializers.CharField(required=False, allow_blank=True, max_length=150)
+    last_name = serializers.CharField(required=False, allow_blank=True, max_length=150)
+
+    class Meta:
+        model = User
+        fields = ["email", "first_name", "last_name"]
+
+    def validate_email(self, value):
+        normalized = value.strip().lower()
+        if not normalized:
+            raise serializers.ValidationError("Enter a valid email address.")
+        qs = User.objects.filter(email__iexact=normalized)
+        if self.instance is not None:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("A user with this email address already exists.")
+        return normalized
+
+    def validate_first_name(self, value):
+        return value.strip()
+
+    def validate_last_name(self, value):
+        return value.strip()
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -35,6 +91,12 @@ class RegisterSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["username", "email", "password", "first_name", "last_name"]
+
+    def validate_email(self, value):
+        normalized = value.strip().lower()
+        if User.objects.filter(email__iexact=normalized).exists():
+            raise serializers.ValidationError("A user with this email address already exists.")
+        return normalized
 
     def validate(self, attrs):
         user = User(
@@ -48,6 +110,74 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         return User.objects.create_user(**validated_data)
+
+
+class CustomerHealthProfileSerializer(serializers.ModelSerializer):
+    diet_preference = serializers.ChoiceField(
+        choices=DietPreference.choices,
+        required=False,
+    )
+    activity_level = serializers.ChoiceField(
+        choices=ActivityLevel.choices,
+        required=False,
+    )
+    allergies = serializers.ListField(
+        child=serializers.CharField(max_length=80),
+        required=False,
+    )
+    ingredients_to_avoid = serializers.ListField(
+        child=serializers.CharField(max_length=80),
+        required=False,
+    )
+    health_goals = serializers.ListField(
+        child=serializers.CharField(max_length=80),
+        required=False,
+    )
+    clinician_instructions = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=2000,
+    )
+    daily_calorie_target = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        min_value=1000,
+        max_value=5000,
+    )
+    allow_medical_personalization = serializers.BooleanField(required=False)
+
+    class Meta:
+        model = CustomerHealthProfile
+        fields = [
+            "diet_preference",
+            "allergies",
+            "ingredients_to_avoid",
+            "health_goals",
+            "clinician_instructions",
+            "activity_level",
+            "daily_calorie_target",
+            "allow_medical_personalization",
+            "personalization_consented_at",
+            "personalization_revoked_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "personalization_consented_at",
+            "personalization_revoked_at",
+            "updated_at",
+        ]
+
+    def validate_allergies(self, value):
+        return _clean_string_list(value, "Allergies")
+
+    def validate_ingredients_to_avoid(self, value):
+        return _clean_string_list(value, "Ingredients to avoid")
+
+    def validate_health_goals(self, value):
+        return _clean_string_list(value, "Health goals")
+
+    def validate_clinician_instructions(self, value):
+        return value.strip()
 
 
 class MedicalReportAIConsentSerializer(serializers.Serializer):
@@ -165,6 +295,12 @@ class MedicalReportWriteSerializer(serializers.ModelSerializer):
         if self.instance is not None:
             self.fields["file"].required = False
             self.fields["file"].allow_null = False
+
+    def validate_title(self, value):
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise serializers.ValidationError("Enter a title with at least 2 characters.")
+        return cleaned
 
     def to_representation(self, instance):
         return MedicalReportSerializer(instance, context=self.context).data

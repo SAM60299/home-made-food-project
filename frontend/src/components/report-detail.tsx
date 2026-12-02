@@ -11,19 +11,22 @@ import {
   FileText,
   LoaderCircle,
   LockKeyhole,
+  Pencil,
+  Save,
   ShieldCheck,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
-import { useState } from "react";
-import { api, getApiErrorMessage, isNetworkError, isNotFoundError } from "@/lib/api";
+import { useState, type FormEvent } from "react";
+import { ApiError, api, getApiErrorMessage, isNetworkError, isNotFoundError } from "@/lib/api";
 import { useReport } from "@/lib/use-reports";
 import {
   formatDateTime,
   formatDateOnly,
   formatFileSize,
 } from "@/lib/format";
-import { AI_POLICY_VERSION, type MedicalReport } from "@/lib/types";
+import { AI_POLICY_VERSION, REPORT_TYPES, type MedicalReport, type ReportType } from "@/lib/types";
 import { ConsentPanel } from "@/components/consent-panel";
 import { BiomarkerList } from "@/components/insight-card";
 import { Modal } from "@/components/modal";
@@ -32,6 +35,7 @@ import {
   Alert,
   Badge,
   EmptyState,
+  FieldError,
   LoadingBlock,
   PageHeader,
 } from "@/components/ui";
@@ -94,6 +98,73 @@ export function ReportDetail({ reportId }: { reportId: string }) {
   const [actionPending, setActionPending] = useState(false);
   const [actionError, setActionError] = useState("");
   const [actionNetworkFailure, setActionNetworkFailure] = useState(false);
+
+  const [editing, setEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editType, setEditType] = useState<ReportType>("Blood Test");
+  const [editDate, setEditDate] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [editErrors, setEditErrors] = useState<Record<string, string>>({});
+  const [editFormError, setEditFormError] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+  const [editSavedNotice, setEditSavedNotice] = useState(false);
+
+  function startEditing() {
+    if (!report) return;
+    setEditTitle(report.title);
+    setEditType(report.report_type);
+    setEditDate(report.report_date ?? "");
+    setEditNotes(report.private_notes ?? "");
+    setEditErrors({});
+    setEditFormError("");
+    setEditSavedNotice(false);
+    setEditing(true);
+  }
+
+  async function saveEdits(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!report) return;
+
+    const nextErrors: Record<string, string> = {};
+    const trimmedTitle = editTitle.trim();
+    if (trimmedTitle.length < 2) nextErrors.title = "Enter a title with at least 2 characters.";
+    if (trimmedTitle.length > 255) nextErrors.title = "Keep the title to 255 characters or fewer.";
+    if (editNotes.length > 5000) nextErrors.private_notes = "Keep private notes to 5,000 characters or fewer.";
+
+    if (Object.keys(nextErrors).length > 0) {
+      setEditErrors(nextErrors);
+      return;
+    }
+
+    setEditSaving(true);
+    setEditErrors({});
+    setEditFormError("");
+
+    try {
+      const updated = await api.updateReport(report.id, {
+        title: trimmedTitle,
+        report_type: editType,
+        report_date: editDate || null,
+        private_notes: editNotes.trim(),
+      });
+      setReport(updated);
+      setEditing(false);
+      setEditSavedNotice(true);
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.kind === "validation") {
+        const mapped: Record<string, string> = {};
+        for (const [field, msgs] of Object.entries(caught.fieldErrors)) {
+          mapped[field] = msgs.join(" ");
+        }
+        setEditErrors(mapped);
+        if (Object.keys(mapped).length === 0) setEditFormError(caught.message);
+      } else {
+        setEditFormError(getApiErrorMessage(caught, "Changes could not be saved. Please try again."));
+      }
+    } finally {
+      setEditSaving(false);
+    }
+  }
 
   async function downloadFile() {
     if (!report) return;
@@ -212,6 +283,10 @@ export function ReportDetail({ reportId }: { reportId: string }) {
         }
         actions={
           <>
+            <button className="button button-secondary" type="button" onClick={startEditing} disabled={editing}>
+              <Pencil size={17} aria-hidden="true" />
+              Edit details
+            </button>
             <button className="button button-secondary" type="button" onClick={() => void downloadFile()} disabled={downloading}>
               {downloading ? <LoaderCircle className="spinner" size={17} aria-hidden="true" /> : <Download size={17} aria-hidden="true" />}
               {downloading ? "Preparing file…" : "Download file"}
@@ -223,6 +298,97 @@ export function ReportDetail({ reportId }: { reportId: string }) {
           </>
         }
       />
+
+      {editSavedNotice ? (
+        <Alert tone="success" title="Report updated">
+          Your report metadata and private notes have been saved.
+        </Alert>
+      ) : null}
+
+      {editing ? (
+        <form className="card upload-form" onSubmit={(event) => void saveEdits(event)} noValidate>
+          <div className="card-heading-row">
+            <div>
+              <p className="eyebrow">Update metadata</p>
+              <h2>Edit report details</h2>
+            </div>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Cancel editing"
+              onClick={() => setEditing(false)}
+              disabled={editSaving}
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+          {editFormError ? <Alert tone="error" title="Could not save changes">{editFormError}</Alert> : null}
+          <div className="form-grid two-columns">
+            <div className="field-group">
+              <label className="field-label" htmlFor="edit-report-title">Report title</label>
+              <input
+                id="edit-report-title"
+                className="input"
+                type="text"
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                disabled={editSaving}
+                minLength={2}
+                maxLength={255}
+                required
+              />
+              <FieldError id="edit-title-error">{editErrors.title}</FieldError>
+            </div>
+            <div className="field-group">
+              <label className="field-label" htmlFor="edit-report-type">Report type</label>
+              <select
+                id="edit-report-type"
+                className="input select"
+                value={editType}
+                onChange={(e) => setEditType(e.target.value as ReportType)}
+                disabled={editSaving}
+              >
+                {REPORT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+              <FieldError id="edit-type-error">{editErrors.report_type}</FieldError>
+            </div>
+          </div>
+          <div className="field-group">
+            <label className="field-label" htmlFor="edit-report-date">Report date</label>
+            <input
+              id="edit-report-date"
+              className="input"
+              type="date"
+              value={editDate}
+              onChange={(e) => setEditDate(e.target.value)}
+              disabled={editSaving}
+            />
+            <FieldError id="edit-date-error">{editErrors.report_date}</FieldError>
+          </div>
+          <div className="field-group">
+            <label className="field-label" htmlFor="edit-private-notes">Private notes</label>
+            <textarea
+              id="edit-private-notes"
+              className="input textarea"
+              rows={3}
+              value={editNotes}
+              onChange={(e) => setEditNotes(e.target.value)}
+              maxLength={5000}
+              disabled={editSaving}
+            />
+            <FieldError id="edit-notes-error">{editErrors.private_notes}</FieldError>
+          </div>
+          <div className="form-actions">
+            <button className="button button-secondary" type="button" onClick={() => setEditing(false)} disabled={editSaving}>
+              Cancel
+            </button>
+            <button className="button button-primary" type="submit" disabled={editSaving}>
+              {editSaving ? <LoaderCircle className="spinner" size={17} aria-hidden="true" /> : <Save size={17} aria-hidden="true" />}
+              {editSaving ? "Saving…" : "Save changes"}
+            </button>
+          </div>
+        </form>
+      ) : null}
 
       {downloadError ? (
         <Alert tone={downloadNetworkFailure ? "warning" : "error"} title={downloadNetworkFailure ? "Connection problem" : "Download not completed"}>
@@ -296,15 +462,11 @@ export function ReportDetail({ reportId }: { reportId: string }) {
           )}
         </>
       ) : (
-        <>
-          {report.consent.revoked_at ? (
-            <Alert tone="info" title="AI consent was revoked">
-              Consent was revoked {formatDateTime(report.consent.revoked_at)}. The
-              simulated insight is hidden. You may review a new consent choice below.
-            </Alert>
-          ) : null}
-          <ConsentPanel report={report} onConsented={setReport} />
-        </>
+        <ConsentPanel
+          key={`${report.id}-${report.consent.revoked_at ?? "none"}`}
+          report={report}
+          onConsented={setReport}
+        />
       )}
 
       <Modal
@@ -341,7 +503,7 @@ export function ReportDetail({ reportId }: { reportId: string }) {
             {modal === "delete" ? "Keep report" : "Keep consent"}
           </button>
           <button
-            className={`button ${modal === "delete" ? "button-danger" : "button-primary"}`}
+            className="button button-danger"
             type="button"
             onClick={() => void performConfirmedAction()}
             disabled={actionPending}

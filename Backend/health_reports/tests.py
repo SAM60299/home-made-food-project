@@ -697,3 +697,99 @@ class MedicalReportAPITests(APITestCase):
         self.assertIsNone(response.data["consent"]["revoked_at"])
         self.assertIsNone(response.data["ai_insights"])
         self.assertFalse(MedicalReportAIConsent.objects.filter(report=report).exists())
+
+    def test_download_sets_private_no_store_cache_control(self):
+        report, _ = self.create_report()
+        response = self.client.get(f"{REPORTS_URL}{report.id}/file/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+
+    def test_whitespace_only_title_is_rejected(self):
+        response = self.client.post(
+            REPORTS_URL,
+            {"title": "   ", "report_type": "Other", "file": upload()},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("title", response.data)
+
+
+class CustomerProfileAndHealthProfileTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth.models import User
+
+        self.user = User.objects.create_user(
+            username="sam",
+            email="sam@example.com",
+            password=TEST_PASSWORD,
+            first_name="Sam",
+            last_name="Lee",
+        )
+        self.other = User.objects.create_user(
+            username="jamie",
+            email="jamie@example.com",
+            password=TEST_PASSWORD,
+        )
+        self.client.force_authenticate(self.user)
+
+    def test_me_patch_updates_profile_and_rejects_duplicate_email(self):
+        updated = self.client.patch(
+            ME_URL,
+            {"first_name": "Samuel", "last_name": "Kim", "email": "samuel@example.com"},
+            format="json",
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.data["user"]["first_name"], "Samuel")
+        self.assertEqual(updated.data["user"]["last_name"], "Kim")
+        self.assertEqual(updated.data["user"]["email"], "samuel@example.com")
+
+        dup = self.client.patch(ME_URL, {"email": "JAMIE@example.com"}, format="json")
+        self.assertEqual(dup.status_code, 400)
+        self.assertIn("email", dup.data)
+
+    def test_health_profile_requires_auth_and_persists_consent_timestamps(self):
+        self.client.force_authenticate(None)
+        unauth = self.client.get("/api/health-profile/")
+        self.assertEqual(unauth.status_code, 401)
+
+        self.client.force_authenticate(self.user)
+        initial = self.client.get("/api/health-profile/")
+        self.assertEqual(initial.status_code, 200)
+        self.assertFalse(initial.data["allow_medical_personalization"])
+
+        enabled = self.client.patch(
+            "/api/health-profile/",
+            {
+                "diet_preference": "Vegetarian",
+                "allergies": ["Peanuts", "peanuts", "Shellfish"],
+                "ingredients_to_avoid": ["Mushrooms"],
+                "health_goals": ["Steady energy"],
+                "clinician_instructions": "Prefer lower sodium meals.",
+                "activity_level": "active",
+                "daily_calorie_target": 2100,
+                "allow_medical_personalization": True,
+            },
+            format="json",
+        )
+        self.assertEqual(enabled.status_code, 200)
+        self.assertEqual(enabled.data["diet_preference"], "Vegetarian")
+        self.assertEqual(enabled.data["allergies"], ["Peanuts", "Shellfish"])
+        self.assertTrue(enabled.data["allow_medical_personalization"])
+        self.assertIsNotNone(enabled.data["personalization_consented_at"])
+        self.assertIsNone(enabled.data["personalization_revoked_at"])
+
+        revoked = self.client.patch(
+            "/api/health-profile/",
+            {"allow_medical_personalization": False},
+            format="json",
+        )
+        self.assertEqual(revoked.status_code, 200)
+        self.assertFalse(revoked.data["allow_medical_personalization"])
+        self.assertIsNotNone(revoked.data["personalization_revoked_at"])
+
+        # Other user has completely separate health profile
+        self.client.force_authenticate(self.other)
+        other_profile = self.client.get("/api/health-profile/")
+        self.assertEqual(other_profile.status_code, 200)
+        self.assertEqual(other_profile.data["diet_preference"], "Balanced")
+        self.assertEqual(other_profile.data["allergies"], [])

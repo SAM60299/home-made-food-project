@@ -1,6 +1,11 @@
 from django.contrib import admin
 
-from .models import MedicalReport, MedicalReportAIConsent, MedicalReportAIInsight
+from .models import (
+    CustomerHealthProfile,
+    MedicalReport,
+    MedicalReportAIConsent,
+    MedicalReportAIInsight,
+)
 
 
 @admin.register(MedicalReport)
@@ -23,3 +28,17 @@ class MedicalReportAIInsightAdmin(admin.ModelAdmin):
     list_display = ["report", "simulated", "generated_at"]
     list_filter = ["simulated"]
     readonly_fields = ["generated_at"]
+
+
+@admin.register(CustomerHealthProfile)
+class CustomerHealthProfileAdmin(admin.ModelAdmin):
+    list_display = [
+        "customer",
+        "diet_preference",
+        "activity_level",
+        "allow_medical_personalization",
+        "updated_at",
+    ]
+    list_filter = ["diet_preference", "activity_level", "allow_medical_personalization"]
+    search_fields = ["customer__username", "customer__email"]
+    readonly_fields = ["personalization_consented_at", "personalization_revoked_at", "updated_at"]

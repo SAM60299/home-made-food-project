@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, LoaderCircle, ShieldCheck, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { api, getApiErrorMessage } from "@/lib/api";
+import { formatDateTime } from "@/lib/format";
 import { AI_POLICY_VERSION, type MedicalReport } from "@/lib/types";
 import { Alert } from "@/components/ui";
 
@@ -70,8 +71,9 @@ export function ConsentPanel({
       </Alert>
 
       {report.consent.revoked_at ? (
-        <Alert tone="info" title="Your previous consent was revoked">
-          You can make a new choice below. A new consent will be recorded under
+        <Alert tone="info" title="AI consent was revoked">
+          Consent was revoked {formatDateTime(report.consent.revoked_at)}. The
+          simulated insight is hidden. You can make a new choice below under
           policy {AI_POLICY_VERSION}.
         </Alert>
       ) : null}

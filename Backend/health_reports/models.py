@@ -92,3 +92,52 @@ class MedicalReportAIInsight(models.Model):
     suggested_dietary_tags = models.JSONField(default=list, blank=True)
     generated_at = models.DateTimeField(default=timezone.now)
     simulated = models.BooleanField(default=True)
+
+
+class DietPreference(models.TextChoices):
+    BALANCED = "Balanced", "Balanced"
+    VEGETARIAN = "Vegetarian", "Vegetarian"
+    VEGAN = "Vegan", "Vegan"
+    PESCATARIAN = "Pescatarian", "Pescatarian"
+    HIGH_PROTEIN = "High Protein", "High Protein"
+    MEDITERRANEAN = "Mediterranean", "Mediterranean"
+    LOW_CARB = "Low Carb", "Low Carb"
+    CUSTOM = "Custom", "Custom"
+
+
+class ActivityLevel(models.TextChoices):
+    SEDENTARY = "sedentary", "Sedentary"
+    LIGHT = "light", "Lightly active"
+    MODERATE = "moderate", "Moderately active"
+    ACTIVE = "active", "Very active"
+    ATHLETE = "athlete", "Athlete / High training"
+
+
+class CustomerHealthProfile(models.Model):
+    customer = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="health_profile",
+    )
+    diet_preference = models.CharField(
+        max_length=32,
+        choices=DietPreference.choices,
+        default=DietPreference.BALANCED,
+    )
+    allergies = models.JSONField(default=list, blank=True)
+    ingredients_to_avoid = models.JSONField(default=list, blank=True)
+    health_goals = models.JSONField(default=list, blank=True)
+    clinician_instructions = models.TextField(blank=True, default="")
+    activity_level = models.CharField(
+        max_length=24,
+        choices=ActivityLevel.choices,
+        default=ActivityLevel.MODERATE,
+    )
+    daily_calorie_target = models.PositiveIntegerField(null=True, blank=True)
+    allow_medical_personalization = models.BooleanField(default=False)
+    personalization_consented_at = models.DateTimeField(null=True, blank=True)
+    personalization_revoked_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"HealthProfile({self.customer.username})"

@@ -3,23 +3,30 @@ import {
   readStoredSession,
   updateStoredAccess,
 } from "@/lib/auth-storage";
-import { REPORT_TYPES } from "@/lib/types";
+import { AI_POLICY_VERSION, REPORT_TYPES } from "@/lib/types";
 import type {
   AiInsights,
   AuthResponse,
   AuthSession,
+  CreateDietPlanInput,
   CreateReportInput,
+  CustomerHealthProfile,
+  DietPlanDetail,
+  DietPlanSummary,
+  GroceryListResponse,
   LoginInput,
+  MealAlternative,
   MedicalReport,
   RegisterInput,
   ReportConsent,
   ReportType,
+  UpdateHealthProfileInput,
+  UpdateProfileInput,
+  UpdateReportInput,
   User,
 } from "@/lib/types";
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL?.trim() || "http://127.0.0.1:8000"
-).replace(/\/+$/, "");
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL?.trim() || "").replace(/\/+$/, "");
 
 export type ApiErrorKind = "network" | "validation" | "http";
 
@@ -333,6 +340,28 @@ export const api = {
     return payload.user;
   },
 
+  async updateCurrentUser(input: UpdateProfileInput): Promise<User> {
+    const payload = await requestJson<unknown>("/api/auth/me/", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    if (!isRecord(payload) || !isUser(payload.user)) throw unexpectedResponse();
+    return payload.user;
+  },
+
+  async getHealthProfile(): Promise<CustomerHealthProfile> {
+    return requestJson<CustomerHealthProfile>("/api/health-profile/");
+  },
+
+  async updateHealthProfile(input: UpdateHealthProfileInput): Promise<CustomerHealthProfile> {
+    return requestJson<CustomerHealthProfile>("/api/health-profile/", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  },
+
   async listReports(): Promise<MedicalReport[]> {
     const payload = await requestJson<unknown>("/api/medical-reports/");
     if (!Array.isArray(payload) || !payload.every(isMedicalReport)) {
@@ -363,6 +392,18 @@ export const api = {
     return requireReport(payload);
   },
 
+  async updateReport(id: string, input: UpdateReportInput): Promise<MedicalReport> {
+    const payload = await requestJson<unknown>(
+      `/api/medical-reports/${encodeURIComponent(id)}/`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      },
+    );
+    return requireReport(payload);
+  },
+
   async deleteReport(id: string): Promise<void> {
     await sendRequest<void>(
       `/api/medical-reports/${encodeURIComponent(id)}/`,
@@ -387,7 +428,7 @@ export const api = {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           explicitly_consented: true,
-          policy_version: "v1.0-2026",
+          policy_version: AI_POLICY_VERSION,
         }),
       },
     );
@@ -400,6 +441,98 @@ export const api = {
       { method: "POST" },
     );
     return requireReport(payload);
+  },
+
+  async listDietPlans(): Promise<DietPlanSummary[]> {
+    return requestJson<DietPlanSummary[]>("/api/diet-plans/");
+  },
+
+  async getDietPlan(id: string): Promise<DietPlanDetail> {
+    return requestJson<DietPlanDetail>(`/api/diet-plans/${encodeURIComponent(id)}/`);
+  },
+
+  async createDietPlan(input: CreateDietPlanInput): Promise<DietPlanDetail> {
+    return requestJson<DietPlanDetail>("/api/diet-plans/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  },
+
+  async updateDietPlan(id: string, input: Partial<CreateDietPlanInput>): Promise<DietPlanDetail> {
+    return requestJson<DietPlanDetail>(`/api/diet-plans/${encodeURIComponent(id)}/`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  },
+
+  async deleteDietPlan(id: string): Promise<void> {
+    await sendRequest<void>(
+      `/api/diet-plans/${encodeURIComponent(id)}/`,
+      { method: "DELETE" },
+      parseVoidBody,
+    );
+  },
+
+  async saveDietPlan(id: string): Promise<DietPlanDetail> {
+    return requestJson<DietPlanDetail>(
+      `/api/diet-plans/${encodeURIComponent(id)}/save-plan/`,
+      { method: "POST" },
+    );
+  },
+
+  async regenerateDietPlan(id: string): Promise<DietPlanDetail> {
+    return requestJson<DietPlanDetail>(
+      `/api/diet-plans/${encodeURIComponent(id)}/regenerate/`,
+      { method: "POST" },
+    );
+  },
+
+  async updateMealServingSize(
+    planId: string,
+    mealId: string,
+    servingSize: number,
+  ): Promise<DietPlanDetail> {
+    return requestJson<DietPlanDetail>(
+      `/api/diet-plans/${encodeURIComponent(planId)}/meals/${encodeURIComponent(mealId)}/serving-size/`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ serving_size: servingSize }),
+      },
+    );
+  },
+
+  async replaceMeal(
+    planId: string,
+    mealId: string,
+    mealCode?: string,
+  ): Promise<DietPlanDetail> {
+    return requestJson<DietPlanDetail>(
+      `/api/diet-plans/${encodeURIComponent(planId)}/meals/${encodeURIComponent(mealId)}/replace/`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(mealCode ? { meal_code: mealCode } : {}),
+      },
+    );
+  },
+
+  async getMealAlternatives(
+    planId: string,
+    mealId: string,
+  ): Promise<MealAlternative[]> {
+    const payload = await requestJson<{ alternatives: MealAlternative[] }>(
+      `/api/diet-plans/${encodeURIComponent(planId)}/meals/${encodeURIComponent(mealId)}/alternatives/`,
+    );
+    return payload.alternatives;
+  },
+
+  async getDietPlanGroceryList(id: string): Promise<GroceryListResponse> {
+    return requestJson<GroceryListResponse>(
+      `/api/diet-plans/${encodeURIComponent(id)}/grocery-list/`,
+    );
   },
 };
 

@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  CalendarRange,
   FileText,
   LogOut,
   Menu,
   ShieldCheck,
   Sparkles,
   Upload,
+  UserRound,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -18,8 +20,10 @@ import { Brand } from "@/components/brand";
 import { FullPageLoader } from "@/components/ui";
 
 const navigation = [
+  { href: "/diet-plans", label: "Diet planner", icon: CalendarRange },
   { href: "/reports", label: "Medical reports", icon: FileText },
   { href: "/insights", label: "Dietary insights", icon: Sparkles },
+  { href: "/profile", label: "Profile & health", icon: UserRound },
   { href: "/privacy", label: "Privacy & data", icon: ShieldCheck },
 ];
 
