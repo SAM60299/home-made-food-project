@@ -1,15 +1,14 @@
 import Link from "next/link";
-import { Leaf } from "lucide-react";
 
-export function Brand({ href = "/" }: { href?: string }) {
+export function Brand({ href = "/home" }: { href?: string }) {
   return (
-    <Link className="brand" href={href} aria-label="Nourish home">
-      <span className="brand-mark" aria-hidden="true">
-        <Leaf size={21} strokeWidth={1.8} />
+    <Link className="brand" href={href} aria-label="Home Made Food home">
+      <span className="brand-mark brand-mark-solid" aria-hidden="true">
+        H
       </span>
       <span className="brand-copy">
-        <span className="brand-name">Nourish</span>
-        <span className="brand-tagline">Private health workspace</span>
+        <span className="brand-name">Home Made Food</span>
+        <span className="brand-tagline">Health &amp; meal workspace</span>
       </span>
     </Link>
   );

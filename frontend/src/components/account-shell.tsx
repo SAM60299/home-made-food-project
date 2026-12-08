@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarRange,
   FileText,
+  Home,
   LogOut,
   Menu,
   ShieldCheck,
@@ -20,7 +21,8 @@ import { Brand } from "@/components/brand";
 import { FullPageLoader } from "@/components/ui";
 
 const navigation = [
-  { href: "/diet-plans", label: "Diet planner", icon: CalendarRange },
+  { href: "/home", label: "Home", icon: Home },
+  { href: "/diet-plans", label: "Diet plans", icon: CalendarRange },
   { href: "/reports", label: "Medical reports", icon: FileText },
   { href: "/insights", label: "Dietary insights", icon: Sparkles },
   { href: "/profile", label: "Profile & health", icon: UserRound },

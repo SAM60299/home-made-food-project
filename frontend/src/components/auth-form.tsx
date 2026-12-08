@@ -100,7 +100,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           password: values.password,
         });
       }
-      router.replace("/reports");
+      router.replace("/home");
     } catch (caught) {
       setNetworkFailure(isNetworkError(caught));
       if (caught instanceof ApiError && caught.kind === "validation") {
@@ -274,7 +274,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
       </button>
 
       <p className="auth-switch">
-        {isRegister ? "Already have an account?" : "New to Nourish?"}{" "}
+        {isRegister ? "Already have an account?" : "New to Home Made Food?"}{" "}
         <Link className="text-link" href={isRegister ? "/login" : "/register"}>
           {isRegister ? "Sign in" : "Create an account"}
         </Link>

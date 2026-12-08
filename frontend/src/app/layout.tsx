@@ -4,12 +4,12 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Nourish — Private medical reports",
-    template: "%s · Nourish",
+    default: "Home Made Food — Health & Diet Planner",
+    template: "%s · Home Made Food",
   },
   description:
-    "A private medical-report prototype with explicit per-report AI consent and educational simulated insights.",
-  applicationName: "Nourish",
+    "Home Made Food customer workspace for personalized weekly diet planning, private medical reports, and grocery lists.",
+  applicationName: "Home Made Food",
   robots: { index: false, follow: false },
 };
 

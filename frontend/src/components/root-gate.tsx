@@ -10,11 +10,11 @@ export function RootGate({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    if (status === "authenticated") router.replace("/reports");
+    if (status === "authenticated") router.replace("/home");
   }, [status, router]);
 
   if (status !== "unauthenticated") {
-    return <FullPageLoader label={status === "authenticated" ? "Opening your reports" : "Loading Nourish"} />;
+    return <FullPageLoader label={status === "authenticated" ? "Opening Home Made Food" : "Loading Home Made Food"} />;
   }
 
   return <>{children}</>;
