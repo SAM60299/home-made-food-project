@@ -3,10 +3,10 @@
 import Link from "next/link";
 import {
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
-  Clock3,
   Eye,
-  Flame,
+  Leaf,
   LoaderCircle,
   RefreshCw,
   Repeat2,
@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   ShoppingBasket,
   SlidersHorizontal,
-  Sparkles,
   Utensils,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -26,7 +25,7 @@ import type {
   PlannedMeal,
 } from "@/lib/types";
 import { Modal } from "@/components/modal";
-import { Alert, Badge, EmptyState, LoadingBlock, PageHeader } from "@/components/ui";
+import { Alert, Badge, EmptyState, LoadingBlock } from "@/components/ui";
 
 const SERVING_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
@@ -216,49 +215,47 @@ export function DietPlanDetailView({ planId }: { planId: string }) {
         Back to diet plans
       </Link>
 
-      <PageHeader
-        eyebrow={plan.planning_mode_label}
-        title={plan.title}
-        description={
-          <span className="header-badges">
-            <Badge
-              tone={plan.status === "saved" ? "sage" : "amber"}
-              icon={plan.status === "saved" ? CheckCircle2 : Clock3}
-            >
-              {plan.status === "saved" ? "Saved" : "Draft"}
-            </Badge>
-            <Badge tone="neutral">{plan.diet_preference}</Badge>
+      <header className="figma-plan-header">
+        <div className="figma-plan-header-copy">
+          <div className="header-badges">
+            <span className={`figma-pill ${plan.status === "saved" ? "figma-pill-sage" : "figma-pill-sage"}`}>
+              • {plan.status === "saved" ? "Saved plan" : "Illustrative draft"}
+            </span>
             {plan.used_medical_personalization ? (
               <Badge tone="sage" icon={ShieldCheck}>
                 Consented report: {plan.source_report_title}
               </Badge>
+            ) : null}
+          </div>
+          <h1>{plan.title}</h1>
+          <p className="page-description">
+            Preference-aware educational suggestions with estimated nutrition. Values vary by
+            ingredients, preparation, and serving size.
+          </p>
+        </div>
+
+        <div className="page-actions">
+          <Link className="button button-secondary" href={`/diet-plans/create?edit=${plan.id}`}>
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            Edit preferences
+          </Link>
+          <button
+            className="button button-primary"
+            type="button"
+            onClick={() => void handleSavePlan()}
+            disabled={busyAction !== null}
+          >
+            {busyAction === "save" ? (
+              <LoaderCircle className="spinner" size={16} aria-hidden="true" />
+            ) : plan.status === "saved" ? (
+              <CheckCircle2 size={16} aria-hidden="true" />
             ) : (
-              <Badge tone="neutral">General preferences</Badge>
+              <Save size={16} aria-hidden="true" />
             )}
-          </span>
-        }
-        actions={
-          <>
-            <Link className="button button-secondary" href={`/diet-plans/create?edit=${plan.id}`}>
-              <SlidersHorizontal size={16} aria-hidden="true" />
-              Edit preferences
-            </Link>
-            <button
-              className="button button-primary"
-              type="button"
-              onClick={() => void handleSavePlan()}
-              disabled={busyAction !== null}
-            >
-              {busyAction === "save" ? (
-                <LoaderCircle className="spinner" size={16} aria-hidden="true" />
-              ) : (
-                <Save size={16} aria-hidden="true" />
-              )}
-              {plan.status === "saved" ? "Saved plan" : "Save diet plan"}
-            </button>
-          </>
-        }
-      />
+            {plan.status === "saved" ? "Saved diet plan" : "Save diet plan"}
+          </button>
+        </div>
+      </header>
 
       {actionNotice ? (
         <Alert tone="success" title="Updated">{actionNotice}</Alert>
@@ -267,27 +264,16 @@ export function DietPlanDetailView({ planId }: { planId: string }) {
         <Alert tone="error" title="Action failed">{actionError}</Alert>
       ) : null}
 
-      <section className="card disclaimer-completeness-card" aria-label="Educational disclaimer and data completeness">
-        <Alert tone="warning" title="Educational & sample-data disclaimer">
-          {plan.disclaimer_text}
-        </Alert>
-        <div className="completeness-row">
-          <div className="completeness-head">
-            <span>
-              <strong>Data completeness: {plan.data_completeness_score}%</strong>
-              {plan.saved_at ? ` · Saved ${formatDateTime(plan.saved_at)}` : ""}
-            </span>
-            <span className="muted-copy">
-              {plan.data_completeness_notes[0] ?? "All key dietary preferences included."}
-            </span>
-          </div>
-          <div className="progress-track" aria-hidden="true">
-            <div className="progress-fill" style={{ width: `${plan.data_completeness_score}%` }} />
-          </div>
-        </div>
-      </section>
+      <div className="figma-disclaimer-bar" role="status">
+        <span className="figma-disclaimer-icon" aria-hidden="true">!</span>
+        <p>
+          <strong>Sample data only.</strong> {plan.disclaimer_text}{" "}
+          <strong>Data completeness: {plan.data_completeness_score}%.</strong>
+          {plan.saved_at ? ` Saved ${formatDateTime(plan.saved_at)}.` : ""}
+        </p>
+      </div>
 
-      <div className="day-tabs" role="tablist" aria-label="Days of the week">
+      <div className="day-tabs figma-day-tabs" role="tablist" aria-label="Days of the week">
         {plan.days.map((day, idx) => {
           const active = idx === selectedDayIndex;
           return (
@@ -309,78 +295,86 @@ export function DietPlanDetailView({ planId }: { planId: string }) {
       {activeDay ? (
         <div className="planner-grid">
           <section className="meals-column" aria-label={`${activeDay.day_name} meals`}>
-            <div className="section-heading-row">
+            <div className="figma-day-heading-row">
               <div>
-                <p className="eyebrow">Daily menu</p>
                 <h2>{activeDay.day_name}</h2>
+                <p className="muted-copy">3 meals · 1 optional snack</p>
               </div>
-              <Badge tone="neutral">{activeDay.meals.length} meals</Badge>
+              {summary ? (
+                <div className="figma-mini-macros" aria-label="Day macro overview">
+                  <div><strong>{Math.round(summary.calories).toLocaleString()}</strong><span>kcal</span></div>
+                  <div><strong>{formatNumber(summary.protein_g)}g</strong><span>protein</span></div>
+                  <div><strong>{formatNumber(summary.carbs_g)}g</strong><span>carbs</span></div>
+                  <div><strong>{formatNumber(summary.fat_g)}g</strong><span>fat</span></div>
+                  <div><strong>{formatNumber(summary.fiber_g)}g</strong><span>fiber</span></div>
+                </div>
+              ) : null}
             </div>
 
             {activeDay.meals.map((meal) => {
               const servingBusy = busyAction === `serving:${meal.id}`;
               const replaceBusy = busyAction === `replace:${meal.id}`;
+              const isBlushTile = meal.slot === "lunch";
               return (
-                <article key={meal.id} className="card meal-card">
-                  <div className="meal-card-top">
-                    <div>
-                      <p className="eyebrow">{meal.slot_label}</p>
-                      <h3>{meal.name}</h3>
+                <article key={meal.id} className="card figma-meal-card">
+                  <div className={`figma-meal-tile ${isBlushTile ? "is-blush" : "is-sage"}`} aria-hidden="true">
+                    <Leaf size={20} strokeWidth={1.7} />
+                  </div>
+                  <div className="figma-meal-body">
+                    <div className="figma-meal-eyebrow-row">
+                      <span className="figma-meal-slot">{meal.slot_label.toUpperCase()}</span>
+                      <span className="figma-meal-kcal">{formatNumber(meal.calories)} kcal</span>
                     </div>
-                    <Badge tone="sage" icon={Flame}>{formatNumber(meal.calories)} kcal</Badge>
-                  </div>
+                    <h3>{meal.name}</h3>
+                    <p className="meal-description">
+                      {meal.serving_size}× {meal.serving_label} · {meal.description}
+                    </p>
+                    {meal.rationale ? (
+                      <p className="figma-meal-rationale">{meal.rationale}</p>
+                    ) : null}
 
-                  <p className="meal-description">{meal.description}</p>
-
-                  <div className="meal-macros-inline">
-                    <span>Protein <strong>{formatNumber(meal.protein_g)}g</strong></span>
-                    <span>Carbs <strong>{formatNumber(meal.carbs_g)}g</strong></span>
-                    <span>Fat <strong>{formatNumber(meal.fat_g)}g</strong></span>
-                    <span>Fiber <strong>{formatNumber(meal.fiber_g)}g</strong></span>
-                    <span>Prep <strong>{meal.prep_time_minutes}m</strong></span>
-                  </div>
-
-                  <div className="meal-card-actions">
-                    <button
-                      type="button"
-                      className="button button-secondary button-small"
-                      onClick={() => setDetailMeal(meal)}
-                    >
-                      <Eye size={14} aria-hidden="true" />
-                      View meal details
-                    </button>
-
-                    <button
-                      type="button"
-                      className="button button-secondary button-small"
-                      onClick={() => void openReplaceModal(meal)}
-                      disabled={busyAction !== null}
-                    >
-                      {replaceBusy ? (
-                        <LoaderCircle className="spinner" size={14} aria-hidden="true" />
-                      ) : (
-                        <Repeat2 size={14} aria-hidden="true" />
-                      )}
-                      Replace meal
-                    </button>
-
-                    <label className="serving-select-wrap">
-                      <span className="sr-only">Change serving size for {meal.name}</span>
-                      <span className="serving-select-label">Serving:</span>
-                      <select
-                        className="input select serving-select"
-                        value={meal.serving_size}
-                        disabled={busyAction !== null}
-                        onChange={(e) => void handleServingChange(meal, Number(e.target.value))}
+                    <div className="meal-card-actions">
+                      <button
+                        type="button"
+                        className="figma-inline-action"
+                        onClick={() => setDetailMeal(meal)}
                       >
-                        {SERVING_OPTIONS.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}× ({meal.serving_label})
-                          </option>
-                        ))}
-                      </select>
-                      {servingBusy ? <LoaderCircle className="spinner" size={14} aria-hidden="true" /> : null}
-                    </label>
+                        <Eye size={14} aria-hidden="true" />
+                        View meal details
+                      </button>
+
+                      <button
+                        type="button"
+                        className="figma-inline-action"
+                        onClick={() => void openReplaceModal(meal)}
+                        disabled={busyAction !== null}
+                      >
+                        {replaceBusy ? (
+                          <LoaderCircle className="spinner" size={14} aria-hidden="true" />
+                        ) : (
+                          <Repeat2 size={14} aria-hidden="true" />
+                        )}
+                        Replace meal
+                      </button>
+
+                      <label className="serving-select-wrap">
+                        <span className="sr-only">Change serving size for {meal.name}</span>
+                        <span className="serving-select-label">Change serving size:</span>
+                        <select
+                          className="input select serving-select"
+                          value={meal.serving_size}
+                          disabled={busyAction !== null}
+                          onChange={(e) => void handleServingChange(meal, Number(e.target.value))}
+                        >
+                          {SERVING_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}×
+                            </option>
+                          ))}
+                        </select>
+                        {servingBusy ? <LoaderCircle className="spinner" size={14} aria-hidden="true" /> : null}
+                      </label>
+                    </div>
                   </div>
                 </article>
               );
@@ -389,27 +383,19 @@ export function DietPlanDetailView({ planId }: { planId: string }) {
 
           <aside className="nutrition-column" aria-label="Daily nutrition summary">
             <div className="card nutrition-summary-card">
-              <div className="card-heading-row">
-                <div>
-                  <p className="eyebrow">{activeDay.day_name}</p>
-                  <h2>Daily nutrition summary</h2>
-                </div>
-                <Sparkles size={19} aria-hidden="true" />
-              </div>
+              <h2>Daily nutrition summary</h2>
 
-              <div className="nutrition-metrics-list">
+              <dl className="figma-nutrition-table">
                 {nutritionRows.map((row) => (
-                  <div key={row.label} className="nutrition-metric-row">
-                    <div className="nutrition-metric-head">
-                      <span>{row.label}</span>
-                      <strong>{row.value}</strong>
-                    </div>
-                    <div className="progress-track" aria-hidden="true">
-                      <div className="progress-fill" style={{ width: `${row.pct}%` }} />
-                    </div>
-                    <span className="nutrition-metric-hint">{row.target}</span>
+                  <div key={row.label} className="figma-nutrition-row">
+                    <dt>{row.label}</dt>
+                    <dd>{row.value}</dd>
                   </div>
                 ))}
+              </dl>
+
+              <div className="figma-completeness-pill">
+                {plan.data_completeness_score}% data complete · Illustrative
               </div>
 
               <div className="planner-aside-actions">
@@ -417,8 +403,9 @@ export function DietPlanDetailView({ planId }: { planId: string }) {
                   className="button button-primary button-full"
                   href={`/diet-plans/${plan.id}/grocery-list`}
                 >
-                  <ShoppingBasket size={17} aria-hidden="true" />
+                  <ShoppingBasket size={16} aria-hidden="true" />
                   Generate Grocery List
+                  <ArrowRight size={15} aria-hidden="true" />
                 </Link>
                 <button
                   type="button"
@@ -427,9 +414,9 @@ export function DietPlanDetailView({ planId }: { planId: string }) {
                   disabled={busyAction !== null}
                 >
                   {busyAction === "regenerate" ? (
-                    <LoaderCircle className="spinner" size={16} aria-hidden="true" />
+                    <LoaderCircle className="spinner" size={15} aria-hidden="true" />
                   ) : (
-                    <RefreshCw size={16} aria-hidden="true" />
+                    <RefreshCw size={15} aria-hidden="true" />
                   )}
                   {busyAction === "regenerate" ? "Regenerating…" : "Regenerate draft"}
                 </button>

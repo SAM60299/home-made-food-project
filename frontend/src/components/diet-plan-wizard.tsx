@@ -15,7 +15,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, getApiErrorMessage, isNetworkError } from "@/lib/api";
@@ -29,7 +28,7 @@ import {
   type MedicalReport,
   type PlanningMode,
 } from "@/lib/types";
-import { Alert, Badge, LoadingBlock, PageHeader } from "@/components/ui";
+import { Alert, Badge, LoadingBlock } from "@/components/ui";
 
 const PLANNING_MODES: Array<{
   id: PlanningMode;
@@ -291,17 +290,22 @@ export function DietPlanWizard() {
 
   return (
     <div className="page-stack">
-      <Link className="back-link" href={editPlanId ? `/diet-plans/${editPlanId}` : "/diet-plans"}>
+      <Link className="back-link" href={editPlanId ? `/diet-plans/${editPlanId}` : "/home"}>
         <ArrowLeft size={16} aria-hidden="true" />
-        {editPlanId ? "Back to diet plan" : "Back to diet plans"}
+        {editPlanId ? "Back to diet plan" : "Back to customer home"}
       </Link>
 
-      <PageHeader
-        eyebrow="Feature 4.7 · Personalized diet planner"
-        title={editPlanId ? "Edit diet plan preferences" : "Create your weekly diet plan"}
-        description="Build a balanced 7-day homemade meal plan tailored to your preferences, lifestyle, and optional consented health context."
-        actions={<Badge tone="sage" icon={Sparkles}>4-step guided wizard</Badge>}
-      />
+      <div className="figma-wizard-header">
+        <div>
+          <span className="figma-pill figma-pill-coral">• Illustrative AI planner</span>
+          <h1>{editPlanId ? "Edit your personal diet plan" : "Create your personal diet plan"}</h1>
+          <p className="page-description">
+            Build an editable educational draft from your preferences. This does not prescribe
+            treatment, calorie deficits, supplements, or restrictive targets.
+          </p>
+        </div>
+        <span className="figma-step-counter">Step {step} of 4</span>
+      </div>
 
       <nav className="wizard-stepper card" aria-label="Diet plan creation steps">
         {STEPS.map((item) => {
@@ -369,8 +373,8 @@ export function DietPlanWizard() {
               })}
             </div>
 
-            <div className="field-group">
-              <p className="field-label">Combination tags <span className="optional-label">Optional</span></p>
+            <div className="field-group figma-combine-row">
+              <span className="figma-combine-label">Combine with:</span>
               <div className="chip-group">
                 {COMBINATION_TAGS.map((tag) => {
                   const active = combinationTags.includes(tag);
@@ -395,10 +399,9 @@ export function DietPlanWizard() {
         {step === 2 ? (
           <div className="wizard-section">
             <div>
-              <p className="eyebrow">Step 2 of 4</p>
-              <h2>Health &amp; diet details</h2>
+              <h2>Health and dietary information</h2>
               <p className="muted-copy">
-                Choose an optional saved medical report, set dietary preferences, and list allergies or ingredients to exclude.
+                Medical personalization requires both relevant saved information and separate explicit consent.
               </p>
             </div>
 
